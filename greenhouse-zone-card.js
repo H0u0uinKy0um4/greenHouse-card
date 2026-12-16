@@ -3,7 +3,7 @@
  * Source files live in ./src/ — run `npm run build` after editing.
  */
 /* --- src/constants.js --- */
-const CARD_VERSION = "1.0.2";
+const CARD_VERSION = "1.0.3";
 
 const DEFAULT_LAYOUT = ["2223", "2223", "2211"];
 
@@ -339,6 +339,26 @@ const EDITOR_STYLES = `
   .zone-form {
     flex: 1;
     min-width: 0;
+  }
+  .zone-remove-btn {
+    width: 28px;
+    height: 28px;
+    margin-top: 11px;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text-color);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .zone-remove-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--error-color, #ef4444);
   }
 `;
 
@@ -815,6 +835,23 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     this._emitConfig();
   }
 
+  _removeZone(id) {
+    if (!id || id === ".") return;
+    const { matrix } = normalizeLayoutLines(this._config.layout);
+    const cleaned = matrix.map((row) => row.map((cell) => (cell === id ? "." : cell)));
+
+    delete this._config.zones[id];
+    this._extraBrushes = this._extraBrushes.filter((b) => b !== id);
+
+    if (this._activeBrush === id) {
+      const { zones } = parsePolyominoes(cleaned);
+      const remaining = Array.from(new Set([...this._extraBrushes, ...Object.keys(zones)])).sort();
+      this._activeBrush = remaining[0] || ".";
+    }
+
+    this._setLayoutFromMatrix(cleaned);
+  }
+
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
@@ -1003,6 +1040,20 @@ class GreenhouseZoneCardEditor extends HTMLElement {
       this._emitConfig();
     });
     paletteEl.appendChild(addBtn);
+
+    const remBtn = document.createElement("button");
+    remBtn.type = "button";
+    remBtn.textContent = "−";
+    remBtn.title = this._activeBrush !== "." ? `Remove Zone ${this._activeBrush}` : "Select a zone to remove";
+    remBtn.className = "brush-btn mono";
+    remBtn.disabled = this._activeBrush === ".";
+    remBtn.style.opacity = this._activeBrush === "." ? "0.4" : "1";
+    remBtn.addEventListener("click", () => {
+      if (this._activeBrush !== ".") {
+        this._removeZone(this._activeBrush);
+      }
+    });
+    paletteEl.appendChild(remBtn);
 
     const pathBtn = document.createElement("button");
     pathBtn.type = "button";
@@ -1271,8 +1322,16 @@ class GreenhouseZoneCardEditor extends HTMLElement {
         this._emitConfig();
       });
 
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "zone-remove-btn";
+      removeBtn.textContent = "×";
+      removeBtn.title = `Remove Zone ${id}`;
+      removeBtn.addEventListener("click", () => this._removeZone(id));
+
       row.appendChild(badge);
       row.appendChild(form);
+      row.appendChild(removeBtn);
       listEl.appendChild(row);
     });
   }

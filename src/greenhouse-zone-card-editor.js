@@ -132,6 +132,23 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._emitConfig();
   }
 
+  _removeZone(id) {
+    if (!id || id === ".") return;
+    const { matrix } = normalizeLayoutLines(this._config.layout);
+    const cleaned = matrix.map((row) => row.map((cell) => (cell === id ? "." : cell)));
+
+    delete this._config.zones[id];
+    this._extraBrushes = this._extraBrushes.filter((b) => b !== id);
+
+    if (this._activeBrush === id) {
+      const { zones } = parsePolyominoes(cleaned);
+      const remaining = Array.from(new Set([...this._extraBrushes, ...Object.keys(zones)])).sort();
+      this._activeBrush = remaining[0] || ".";
+    }
+
+    this._setLayoutFromMatrix(cleaned);
+  }
+
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
@@ -320,6 +337,20 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
       this._emitConfig();
     });
     paletteEl.appendChild(addBtn);
+
+    const remBtn = document.createElement("button");
+    remBtn.type = "button";
+    remBtn.textContent = "−";
+    remBtn.title = this._activeBrush !== "." ? `Remove Zone ${this._activeBrush}` : "Select a zone to remove";
+    remBtn.className = "brush-btn mono";
+    remBtn.disabled = this._activeBrush === ".";
+    remBtn.style.opacity = this._activeBrush === "." ? "0.4" : "1";
+    remBtn.addEventListener("click", () => {
+      if (this._activeBrush !== ".") {
+        this._removeZone(this._activeBrush);
+      }
+    });
+    paletteEl.appendChild(remBtn);
 
     const pathBtn = document.createElement("button");
     pathBtn.type = "button";
@@ -588,8 +619,16 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
         this._emitConfig();
       });
 
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "zone-remove-btn";
+      removeBtn.textContent = "×";
+      removeBtn.title = `Remove Zone ${id}`;
+      removeBtn.addEventListener("click", () => this._removeZone(id));
+
       row.appendChild(badge);
       row.appendChild(form);
+      row.appendChild(removeBtn);
       listEl.appendChild(row);
     });
   }

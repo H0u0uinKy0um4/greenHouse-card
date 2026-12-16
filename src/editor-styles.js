@@ -177,4 +177,24 @@ export const EDITOR_STYLES = `
     flex: 1;
     min-width: 0;
   }
+  .zone-remove-btn {
+    width: 28px;
+    height: 28px;
+    margin-top: 11px;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text-color);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .zone-remove-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--error-color, #ef4444);
+  }
 `;

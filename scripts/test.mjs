@@ -143,4 +143,8 @@ editor._config.layout = ["1.1", "...", "222"];
 editor._autofixDisconnectedIslands();
 assert.deepEqual(emitted.layout, ["1.3", "...", "222"]);
 
+editor._removeZone("3");
+assert.deepEqual(emitted.layout, ["1..", "...", "222"]);
+assert.equal(emitted.zones["3"], undefined);
+
 console.log("All unit and bundle tests passed.");
