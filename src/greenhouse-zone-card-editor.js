@@ -120,7 +120,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     if (!this._config.zones[id]) {
       this._config.zones[id] = {
         name: `Zone ${id}`,
-        entity: `sensor.soil_moisture_${id.toLowerCase()}`,
+        entity: "",
       };
     }
     return this._config.zones[id];

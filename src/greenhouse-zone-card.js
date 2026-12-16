@@ -22,14 +22,14 @@ export class GreenhouseZoneCard extends HTMLElement {
   static getStubConfig() {
     return {
       title: "Greenhouse",
-      temperature_entity: "sensor.greenhouse_temperature",
+      temperature_entity: "",
       dry_threshold: 30,
       wet_threshold: 75,
       layout: [...DEFAULT_LAYOUT],
       zones: {
-        "1": { name: "Zone 1", entity: "sensor.soil_moisture_1" },
-        "2": { name: "Zone 2", entity: "sensor.soil_moisture_2" },
-        "3": { name: "Zone 3", entity: "sensor.soil_moisture_3" },
+        "1": { name: "Zone 1", entity: "" },
+        "2": { name: "Zone 2", entity: "" },
+        "3": { name: "Zone 3", entity: "" },
       },
     };
   }

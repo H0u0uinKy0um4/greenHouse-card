@@ -107,8 +107,20 @@ assert.ok(Card && Editor, "Custom elements should be registered");
 assert.equal(sandbox.window.customCards.length, 1);
 
 const stub = Card.getStubConfig();
+assert.equal(stub.temperature_entity, "");
+assert.equal(stub.zones["1"].entity, "");
+
+const testConfig = {
+  ...stub,
+  temperature_entity: "sensor.greenhouse_temperature",
+  zones: {
+    "1": { name: "Zone 1", entity: "sensor.soil_moisture_1" },
+    "2": { name: "Zone 2", entity: "sensor.soil_moisture_2" },
+    "3": { name: "Zone 3", entity: "sensor.soil_moisture_3" },
+  },
+};
 const card = new Card();
-card.setConfig(stub);
+card.setConfig(testConfig);
 card.hass = {
   states: {
     "sensor.greenhouse_temperature": { state: "24.5", attributes: { unit_of_measurement: "°C" } },

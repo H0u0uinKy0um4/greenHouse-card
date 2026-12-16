@@ -3,7 +3,7 @@
  * Source files live in ./src/ — run `npm run build` after editing.
  */
 /* --- src/constants.js --- */
-const CARD_VERSION = "1.0.1";
+const CARD_VERSION = "1.0.2";
 
 const DEFAULT_LAYOUT = ["2223", "2223", "2211"];
 
@@ -359,14 +359,14 @@ class GreenhouseZoneCard extends HTMLElement {
   static getStubConfig() {
     return {
       title: "Greenhouse",
-      temperature_entity: "sensor.greenhouse_temperature",
+      temperature_entity: "",
       dry_threshold: 30,
       wet_threshold: 75,
       layout: [...DEFAULT_LAYOUT],
       zones: {
-        "1": { name: "Zone 1", entity: "sensor.soil_moisture_1" },
-        "2": { name: "Zone 2", entity: "sensor.soil_moisture_2" },
-        "3": { name: "Zone 3", entity: "sensor.soil_moisture_3" },
+        "1": { name: "Zone 1", entity: "" },
+        "2": { name: "Zone 2", entity: "" },
+        "3": { name: "Zone 3", entity: "" },
       },
     };
   }
@@ -803,7 +803,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     if (!this._config.zones[id]) {
       this._config.zones[id] = {
         name: `Zone ${id}`,
-        entity: `sensor.soil_moisture_${id.toLowerCase()}`,
+        entity: "",
       };
     }
     return this._config.zones[id];
