@@ -38,6 +38,7 @@ function makeEl(tag = "div") {
   return {
     tagName: tag.toUpperCase(),
     style: {},
+    dataset: {},
     classList: {
       _set: new Set(),
       add(c) { this._set.add(c); },

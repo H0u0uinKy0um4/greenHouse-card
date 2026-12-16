@@ -1,65 +1,20 @@
 export const EDITOR_STYLES = `
   :host {
     display: block;
-    font-family: var(--paper-font-body1_-_font-family, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
-    color: var(--primary-text-color, #e1e1e1);
+    color: var(--primary-text-color);
   }
   .mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--code-font-family, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
   }
   .editor-root {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 4px 0;
+    gap: 20px;
   }
   .section {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
-  }
-  .section:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-  .grid-2 {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  @media (max-width: 520px) {
-    .grid-2 {
-      grid-template-columns: 1fr;
-    }
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .field label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--secondary-text-color, #9b9b9b);
-  }
-  input[type="text"],
-  input[type="number"] {
-    background: var(--secondary-background-color, #121315);
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
-    border-radius: 8px;
-    padding: 8px 10px;
-    font-size: 12px;
-    color: var(--primary-text-color, #ffffff);
-    box-sizing: border-box;
-    width: 100%;
-    outline: none;
-  }
-  input:focus {
-    border-color: var(--primary-color, #38bdf8);
   }
   .section-header {
     display: flex;
@@ -70,17 +25,16 @@ export const EDITOR_STYLES = `
   }
   .section-title {
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     margin: 0;
+    color: var(--primary-text-color);
   }
   .dim-badge {
-    font-size: 11px;
-    font-weight: 500;
+    font-size: 12px;
     padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(127, 127, 127, 0.12);
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
-    color: var(--secondary-text-color, #a3a3a3);
+    border-radius: 12px;
+    background: var(--secondary-background-color);
+    color: var(--secondary-text-color);
   }
   .steppers {
     display: flex;
@@ -91,27 +45,27 @@ export const EDITOR_STYLES = `
     display: inline-flex;
     align-items: center;
     border-radius: 8px;
-    background: var(--secondary-background-color, #141414);
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
+    background: var(--secondary-background-color);
+    border: 1px solid var(--divider-color);
     padding: 2px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .stepper-btn {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border: none;
     background: transparent;
-    color: var(--primary-text-color, #ddd);
+    color: var(--primary-text-color);
     border-radius: 6px;
     cursor: pointer;
     font-weight: 600;
   }
   .stepper-btn:hover {
-    background: rgba(127, 127, 127, 0.2);
+    background: var(--divider-color);
   }
   .stepper-label {
     padding: 0 6px;
-    color: var(--secondary-text-color, #8e8e8e);
+    color: var(--secondary-text-color);
     user-select: none;
   }
   .brush-bar {
@@ -120,10 +74,10 @@ export const EDITOR_STYLES = `
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: var(--secondary-background-color, #141414);
-    padding: 8px 10px;
-    border-radius: 10px;
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
+    background: var(--secondary-background-color);
+    padding: 8px 12px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: 1px solid var(--divider-color);
   }
   .brush-palette {
     display: flex;
@@ -134,21 +88,22 @@ export const EDITOR_STYLES = `
   .brush-btn {
     width: 28px;
     height: 28px;
-    border-radius: 7px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+    border: 1px solid var(--divider-color);
+    background: var(--card-background-color, transparent);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    color: var(--primary-text-color);
   }
   .path-btn {
     height: 28px;
     padding: 0 10px;
-    border-radius: 7px;
-    font-size: 11px;
+    border-radius: 8px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     display: inline-flex;
@@ -156,16 +111,14 @@ export const EDITOR_STYLES = `
     gap: 4px;
   }
   .hint {
-    font-size: 11px;
-    color: var(--secondary-text-color, #7a7a7a);
+    font-size: 12px;
+    color: var(--secondary-text-color);
   }
   .blueprint-surface {
-    background-color: #131517;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
-    background-size: 14px 14px;
-    border-radius: 10px;
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
-    padding: 12px;
+    background: var(--secondary-background-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: 1px solid var(--divider-color);
+    padding: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -179,7 +132,7 @@ export const EDITOR_STYLES = `
   .paint-cell {
     aspect-ratio: 1 / 1;
     min-height: 40px;
-    max-height: 64px;
+    max-height: 60px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -191,55 +144,37 @@ export const EDITOR_STYLES = `
     font-weight: 600;
   }
   .paint-cell:hover {
-    filter: brightness(1.22);
+    filter: brightness(1.15);
   }
-  .validation-banner {
-    display: none;
-    border-radius: 10px;
-    background: rgba(245, 158, 11, 0.12);
-    border: 1px solid rgba(245, 158, 11, 0.45);
-    padding: 8px 12px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 11px;
-    color: #fde68a;
-  }
-  .validation-banner.visible {
-    display: flex;
-  }
-  .autofix-btn {
-    flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 7px;
-    background: rgba(245, 158, 11, 0.25);
-    border: 1px solid rgba(245, 158, 11, 0.4);
-    color: #fef3c7;
-    cursor: pointer;
-  }
-  .zone-card {
-    background: var(--secondary-background-color, #141414);
-    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
-    border-radius: 10px;
-    padding: 10px;
+  .zones-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
   }
-  .zone-card-top {
+  .zone-row {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: 1px solid var(--divider-color);
+    background: var(--card-background-color, transparent);
   }
   .zone-badge {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(0, 0, 0, 0.4);
+    width: 26px;
+    height: 26px;
+    margin-top: 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 1px solid;
     flex-shrink: 0;
+  }
+  .zone-form {
+    flex: 1;
+    min-width: 0;
   }
 `;

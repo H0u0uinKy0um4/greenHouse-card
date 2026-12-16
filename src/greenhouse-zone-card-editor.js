@@ -1,6 +1,48 @@
 import { DEFAULT_LAYOUT, getZoneVisualColor } from "./constants.js";
 import { EDITOR_STYLES } from "./editor-styles.js";
-import { escapeHtml, normalizeLayoutLines, parsePolyominoes } from "./grid-utils.js";
+import { normalizeLayoutLines, parsePolyominoes } from "./grid-utils.js";
+
+const GENERAL_SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  { name: "temperature_entity", selector: { entity: { domain: "sensor" } } },
+  {
+    type: "grid",
+    name: "",
+    schema: [
+      {
+        name: "dry_threshold",
+        selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } },
+      },
+      {
+        name: "wet_threshold",
+        selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } },
+      },
+    ],
+  },
+];
+
+const GENERAL_LABELS = {
+  title: "Card Title",
+  temperature_entity: "Temperature Entity",
+  dry_threshold: "Dry Threshold",
+  wet_threshold: "Wet Threshold",
+};
+
+const ZONE_SCHEMA = [
+  {
+    type: "grid",
+    name: "",
+    schema: [
+      { name: "name", selector: { text: {} } },
+      { name: "entity", selector: { entity: { domain: "sensor" } } },
+    ],
+  },
+];
+
+const ZONE_LABELS = {
+  name: "Zone Name",
+  entity: "Moisture Sensor",
+};
 
 export class GreenhouseZoneCardEditor extends HTMLElement {
   constructor() {
@@ -16,6 +58,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._freehandMode = false;
     this._dragStart = null;
     this._dragCurrent = null;
+    this._lastZoneKey = "";
 
     this._onPointerUp = this._commitDragSelection.bind(this);
     this._onKeyDown = this._handleKeyDown.bind(this);
@@ -53,9 +96,14 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (this._initialized) {
-      this._populateEntityDatalist();
-    }
+    if (!this._initialized) return;
+
+    const generalForm = this.shadowRoot.getElementById("general-form");
+    if (generalForm) generalForm.hass = hass;
+
+    this.shadowRoot.querySelectorAll(".zone-form").forEach((zf) => {
+      zf.hass = hass;
+    });
   }
 
   _emitConfig() {
@@ -84,50 +132,11 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._emitConfig();
   }
 
-  _populateEntityDatalist() {
-    const datalist = this.shadowRoot.getElementById("ha-sensor-entities");
-    if (!datalist || !this._hass?.states) return;
-
-    const sensorIds = Object.keys(this._hass.states)
-      .filter((eid) => eid.startsWith("sensor."))
-      .sort();
-
-    datalist.innerHTML = sensorIds
-      .map((eid) => {
-        const name = this._hass.states[eid]?.attributes?.friendly_name || "";
-        return `<option value="${escapeHtml(eid)}">${escapeHtml(name)}</option>`;
-      })
-      .join("");
-  }
-
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
-      <datalist id="ha-sensor-entities"></datalist>
-
       <div class="editor-root">
-        <div class="section">
-          <div class="grid-2">
-            <div class="field">
-              <label for="card-title-input">Card Title</label>
-              <input id="card-title-input" type="text" placeholder="Greenhouse" />
-            </div>
-            <div class="field">
-              <label for="temp-entity-input">Global Temp Entity</label>
-              <input id="temp-entity-input" type="text" list="ha-sensor-entities" class="mono" placeholder="sensor.greenhouse_temperature" />
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="field">
-              <label for="dry-threshold-input">Dry Threshold (%)</label>
-              <input id="dry-threshold-input" type="number" min="0" max="100" />
-            </div>
-            <div class="field">
-              <label for="wet-threshold-input">Wet Threshold (%)</label>
-              <input id="wet-threshold-input" type="number" min="0" max="100" />
-            </div>
-          </div>
-        </div>
+        <ha-form id="general-form"></ha-form>
 
         <div class="section">
           <div class="section-header">
@@ -158,53 +167,35 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
             <div id="paint-grid" class="paint-grid"></div>
           </div>
 
-          <div id="validation-banner" class="validation-banner">
+          <ha-alert id="validation-banner" alert-type="warning" style="display:none;">
             <span id="validation-msg"></span>
-            <button type="button" id="autofix-btn" class="autofix-btn">Split IDs</button>
-          </div>
+            <ha-button slot="action" id="autofix-btn">Split IDs</ha-button>
+          </ha-alert>
         </div>
 
         <div class="section">
           <div class="section-header">
-            <h3 class="section-title">Zone Sensor Mapping</h3>
-            <span class="hint">1 moisture entity per zone</span>
+            <h3 class="section-title">Zone Sensors</h3>
           </div>
-          <div id="zones-config-list" class="grid-2"></div>
+          <div id="zones-config-list" class="zones-list"></div>
         </div>
       </div>
     `;
 
+    const generalForm = this.shadowRoot.getElementById("general-form");
+    generalForm.schema = GENERAL_SCHEMA;
+    generalForm.computeLabel = (s) => GENERAL_LABELS[s.name] || s.name;
+    generalForm.hass = this._hass;
+    generalForm.addEventListener("value-changed", (e) => {
+      e.stopPropagation();
+      this._config = { ...this._config, ...e.detail.value };
+      this._emitConfig();
+    });
+
     this._bindShellEvents();
-    this._populateEntityDatalist();
   }
 
   _bindShellEvents() {
-    this.shadowRoot.getElementById("card-title-input").addEventListener("input", (e) => {
-      this._config.title = e.target.value;
-      this._emitConfig();
-    });
-
-    this.shadowRoot.getElementById("temp-entity-input").addEventListener("input", (e) => {
-      this._config.temperature_entity = e.target.value.trim();
-      this._emitConfig();
-    });
-
-    this.shadowRoot.getElementById("dry-threshold-input").addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value);
-      if (!Number.isNaN(val)) {
-        this._config.dry_threshold = val;
-        this._emitConfig();
-      }
-    });
-
-    this.shadowRoot.getElementById("wet-threshold-input").addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value);
-      if (!Number.isNaN(val)) {
-        this._config.wet_threshold = val;
-        this._emitConfig();
-      }
-    });
-
     this.shadowRoot.getElementById("add-row-btn").addEventListener("click", () => {
       const { numCols, matrix } = normalizeLayoutLines(this._config.layout);
       matrix.push(Array(numCols).fill("."));
@@ -238,7 +229,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
   _handleKeyDown(e) {
     const activeEl = this.shadowRoot.activeElement || document.activeElement;
-    if (activeEl && ["INPUT", "TEXTAREA"].includes(activeEl.tagName)) return;
+    if (activeEl && ["INPUT", "TEXTAREA", "HA-FORM"].includes(activeEl.tagName)) return;
     if (!this._config) return;
 
     const key = e.key.toUpperCase();
@@ -256,24 +247,15 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
   _syncEditorUI() {
     if (!this._config) return;
 
-    const titleInput = this.shadowRoot.getElementById("card-title-input");
-    if (titleInput && document.activeElement !== titleInput && this.shadowRoot.activeElement !== titleInput) {
-      titleInput.value = this._config.title || "";
-    }
-
-    const tempInput = this.shadowRoot.getElementById("temp-entity-input");
-    if (tempInput && this.shadowRoot.activeElement !== tempInput) {
-      tempInput.value = this._config.temperature_entity || "";
-    }
-
-    const dryInput = this.shadowRoot.getElementById("dry-threshold-input");
-    if (dryInput && this.shadowRoot.activeElement !== dryInput) {
-      dryInput.value = this._config.dry_threshold;
-    }
-
-    const wetInput = this.shadowRoot.getElementById("wet-threshold-input");
-    if (wetInput && this.shadowRoot.activeElement !== wetInput) {
-      wetInput.value = this._config.wet_threshold;
+    const generalForm = this.shadowRoot.getElementById("general-form");
+    if (generalForm) {
+      generalForm.hass = this._hass;
+      generalForm.data = {
+        title: this._config.title,
+        temperature_entity: this._config.temperature_entity,
+        dry_threshold: this._config.dry_threshold,
+        wet_threshold: this._config.wet_threshold,
+      };
     }
 
     const { matrix } = normalizeLayoutLines(this._config.layout);
@@ -283,10 +265,10 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     const banner = this.shadowRoot.getElementById("validation-banner");
     const msgEl = this.shadowRoot.getElementById("validation-msg");
     if (disconnectedIds.size > 0) {
-      banner.classList.add("visible");
+      banner.style.display = "block";
       msgEl.textContent = `Zone ${Array.from(disconnectedIds).join(", ")} has disconnected islands. Each sensor zone should be one continuous area.`;
     } else {
-      banner.classList.remove("visible");
+      banner.style.display = "none";
     }
 
     this._renderBrushPalette(activeIds);
@@ -312,9 +294,8 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
         btn.style.backgroundColor = color.pill;
         btn.style.borderColor = color.pill;
         btn.style.color = "#0b0f14";
-        btn.style.boxShadow = `0 0 10px ${color.pill}55`;
       } else {
-        btn.style.color = color.text;
+        btn.style.color = color.border;
       }
 
       btn.addEventListener("click", () => {
@@ -329,7 +310,6 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     addBtn.textContent = "+";
     addBtn.title = "Add next Zone ID";
     addBtn.className = "brush-btn mono";
-    addBtn.style.color = "#999";
     addBtn.addEventListener("click", () => {
       const candidates = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       const nextId = candidates.find((ch) => !allIds.includes(ch)) || "9";
@@ -347,11 +327,9 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     pathBtn.title = "Walkway / Empty Space (.)";
     const isPathActive = this._activeBrush === ".";
     pathBtn.className = "path-btn";
-    pathBtn.style.backgroundColor = isPathActive ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.03)";
-    pathBtn.style.border = isPathActive
-      ? "1px solid rgba(255,255,255,0.5)"
-      : "1px dashed rgba(255,255,255,0.2)";
-    pathBtn.style.color = isPathActive ? "#ffffff" : "#999999";
+    pathBtn.style.backgroundColor = isPathActive ? "var(--primary-color, #38bdf8)" : "transparent";
+    pathBtn.style.border = isPathActive ? "1px solid var(--primary-color, #38bdf8)" : "1px dashed var(--divider-color)";
+    pathBtn.style.color = isPathActive ? "var(--text-primary-color, #ffffff)" : "var(--secondary-text-color)";
     pathBtn.addEventListener("click", () => {
       this._activeBrush = ".";
       this._renderBrushPalette(activeIds);
@@ -392,10 +370,10 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
         const sameRight = c < numCols - 1 && (this._isCellInDragSelection(r, c + 1) ? this._activeBrush : matrix[r][c + 1]) === displayVal;
 
         if (displayVal === ".") {
-          cell.style.backgroundColor = "rgba(255, 255, 255, 0.02)";
-          cell.style.border = "1px dashed rgba(255, 255, 255, 0.14)";
+          cell.style.backgroundColor = "transparent";
+          cell.style.border = "1px dashed var(--divider-color)";
           cell.style.borderRadius = "7px";
-          cell.style.color = "#5a5a5a";
+          cell.style.color = "var(--secondary-text-color)";
           cell.textContent = "·";
         } else {
           const color = getZoneVisualColor(displayVal);
@@ -403,7 +381,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
           const borderColor = isIslandError ? "#f59e0b" : color.border;
 
           cell.style.backgroundColor = isIslandError ? "rgba(245, 158, 11, 0.18)" : color.bg;
-          cell.style.color = isIslandError ? "#fde68a" : color.text;
+          cell.style.color = isIslandError ? "#f59e0b" : color.border;
           cell.style.borderStyle = isIslandError ? "dashed" : "solid";
           cell.style.borderColor = borderColor;
           cell.style.borderTopWidth = sameTop ? "1px" : "2px";
@@ -421,16 +399,11 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
           const bl = !sameBottom && !sameLeft ? "8px" : "2px";
           const br = !sameBottom && !sameRight ? "8px" : "2px";
           cell.style.borderRadius = `${tl} ${tr} ${br} ${bl}`;
-
-          if (!sameTop && !sameLeft) {
-            cell.innerHTML = `<span style="padding:2px 6px;border-radius:4px;background:rgba(0,0,0,0.45);font-size:11px;font-weight:700;">${escapeHtml(displayVal)}</span>`;
-          } else {
-            cell.innerHTML = `<span style="opacity:0.45;font-size:11px;">${escapeHtml(displayVal)}</span>`;
-          }
+          cell.textContent = displayVal;
         }
 
         if (inDrag) {
-          cell.style.outline = "2px solid #38bdf8";
+          cell.style.outline = "2px solid var(--primary-color, #38bdf8)";
           cell.style.outlineOffset = "-2px";
         }
 
@@ -565,40 +538,59 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
   _renderZoneConfigList(activeIds) {
     const listEl = this.shadowRoot.getElementById("zones-config-list");
+    const zoneKey = activeIds.join(",");
+
+    if (zoneKey === this._lastZoneKey) {
+      this.shadowRoot.querySelectorAll(".zone-form").forEach((zf) => {
+        const id = zf.dataset.zoneId;
+        const zData = this._ensureZoneConfig(id);
+        zf.hass = this._hass;
+        zf.data = { name: zData.name || "", entity: zData.entity || "" };
+      });
+      return;
+    }
+
+    this._lastZoneKey = zoneKey;
     listEl.innerHTML = "";
 
     if (activeIds.length === 0) {
-      listEl.innerHTML = `<p class="hint" style="grid-column: 1 / -1;">Paint or type at least one zone character (e.g. 1, 2, 3) to map sensor entities.</p>`;
+      listEl.innerHTML = `<p class="hint">Paint at least one zone in the grid above to map sensors.</p>`;
       return;
     }
 
     activeIds.forEach((id) => {
       const zData = this._ensureZoneConfig(id);
       const color = getZoneVisualColor(id);
-      const card = document.createElement("div");
-      card.className = "zone-card";
 
-      card.innerHTML = `
-        <div class="zone-card-top">
-          <span class="zone-badge mono" style="color:${color.text}; border-color:${color.border}66;">${escapeHtml(id)}</span>
-          <input type="text" class="zone-name-input" value="${escapeHtml(zData.name || "")}" placeholder="Zone Name" />
-        </div>
-        <div class="field">
-          <input type="text" class="zone-entity-input mono" list="ha-sensor-entities" value="${escapeHtml(zData.entity || "")}" placeholder="sensor.soil_moisture_${escapeHtml(id.toLowerCase())}" />
-        </div>
-      `;
+      const row = document.createElement("div");
+      row.className = "zone-row";
 
-      card.querySelector(".zone-name-input").addEventListener("input", (e) => {
-        zData.name = e.target.value;
+      const badge = document.createElement("span");
+      badge.className = "zone-badge mono";
+      badge.textContent = id;
+      badge.style.color = color.border;
+      badge.style.borderColor = `${color.border}66`;
+      badge.style.backgroundColor = color.bg;
+
+      const form = document.createElement("ha-form");
+      form.className = "zone-form";
+      form.dataset.zoneId = id;
+      form.schema = ZONE_SCHEMA;
+      form.computeLabel = (s) => ZONE_LABELS[s.name] || s.name;
+      form.hass = this._hass;
+      form.data = { name: zData.name || "", entity: zData.entity || "" };
+      form.addEventListener("value-changed", (e) => {
+        e.stopPropagation();
+        this._config.zones[id] = {
+          ...this._config.zones[id],
+          ...e.detail.value,
+        };
         this._emitConfig();
       });
 
-      card.querySelector(".zone-entity-input").addEventListener("input", (e) => {
-        zData.entity = e.target.value.trim();
-        this._emitConfig();
-      });
-
-      listEl.appendChild(card);
+      row.appendChild(badge);
+      row.appendChild(form);
+      listEl.appendChild(row);
     });
   }
 }
