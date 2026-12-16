@@ -1,0 +1,12 @@
+{
+  "name": "greenhouse-zone-card",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Home Assistant Lovelace card for visualizing greenhouse soil moisture zones",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "license": "MIT"
+}
