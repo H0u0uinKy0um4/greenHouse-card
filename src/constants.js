@@ -1,4 +1,4 @@
-export const CARD_VERSION = "1.0.0";
+export const CARD_VERSION = "1.0.1";
 
 export const DEFAULT_LAYOUT = ["2223", "2223", "2211"];
 
