@@ -149,15 +149,43 @@ function parsePolyominoes(matrix) {
 
 function getMoistureStyle(val, dryThreshold, wetThreshold) {
   if (val === null || Number.isNaN(val)) {
-    return { bg: "rgba(148, 163, 184, 0.12)", border: "#64748b" };
+    return {
+      bg: "rgba(148, 163, 184, 0.10)",
+      border: "#64748b",
+      gradient: "linear-gradient(180deg, rgba(100,116,139,0.22) 0%, rgba(30,41,59,0.12) 100%)",
+      bar: "#94a3b8",
+      pillBg: "#475569",
+      status: "UNKNOWN",
+    };
   }
   if (val < dryThreshold) {
-    return { bg: "rgba(217, 119, 6, 0.22)", border: "#d97706" };
+    return {
+      bg: "rgba(217, 119, 6, 0.22)",
+      border: "#f59e0b",
+      gradient: "linear-gradient(180deg, rgba(217,119,6,0.32) 0%, rgba(120,53,15,0.14) 100%)",
+      bar: "#f59e0b",
+      pillBg: "#b45309",
+      status: "DRY",
+    };
   }
   if (val > wetThreshold) {
-    return { bg: "rgba(59, 130, 246, 0.24)", border: "#3b82f6" };
+    return {
+      bg: "rgba(59, 130, 246, 0.24)",
+      border: "#3b82f6",
+      gradient: "linear-gradient(180deg, rgba(37,99,235,0.32) 0%, rgba(30,58,138,0.14) 100%)",
+      bar: "#3b82f6",
+      pillBg: "#2563eb",
+      status: "WET",
+    };
   }
-  return { bg: "rgba(34, 197, 94, 0.20)", border: "#22c55e" };
+  return {
+    bg: "rgba(34, 197, 94, 0.20)",
+    border: "#22c55e",
+    gradient: "linear-gradient(180deg, rgba(22,163,74,0.32) 0%, rgba(20,83,45,0.14) 100%)",
+    bar: "#22c55e",
+    pillBg: "#16a34a",
+    status: "OPTIMAL",
+  };
 }
 
 /* --- src/editor-styles.js --- */
@@ -440,7 +468,7 @@ class GreenhouseZoneCard extends HTMLElement {
   getCardSize() {
     if (!this._config) return 4;
     const { numRows } = normalizeLayoutLines(this._config.layout);
-    return Math.max(2, numRows + 1);
+    return Math.max(2, numRows + 2);
   }
 
   getGridOptions() {
@@ -478,23 +506,29 @@ class GreenhouseZoneCard extends HTMLElement {
     const zCfg = this._config.zones?.[id] || {};
     const name = zCfg.name || `Zone ${id}`;
     const entity = zCfg.entity || "";
+    const icon = zCfg.icon || "";
     const stateObj = entity ? this._hass?.states?.[entity] : null;
 
     let numericVal = null;
     let displayVal = "—";
+    let displayNumber = "—";
+    let displayUnit = "";
 
     if (stateObj && stateObj.state !== "unavailable" && stateObj.state !== "unknown") {
       const parsed = parseFloat(stateObj.state);
       if (!Number.isNaN(parsed)) {
         numericVal = parsed;
         const unit = stateObj.attributes?.unit_of_measurement || "%";
+        displayNumber = `${Math.round(parsed)}`;
+        displayUnit = unit;
         displayVal = `${Math.round(parsed)}${unit}`;
       } else {
         displayVal = stateObj.state;
+        displayNumber = stateObj.state;
       }
     }
 
-    return { name, entity, numericVal, displayVal };
+    return { name, entity, icon, numericVal, displayVal, displayNumber, displayUnit };
   }
 
   _render() {
@@ -503,91 +537,222 @@ class GreenhouseZoneCard extends HTMLElement {
     const { numRows, numCols, matrix } = normalizeLayoutLines(this._config.layout);
     const { zones, disconnectedIds } = parsePolyominoes(matrix);
     const tempText = this._getTempReadout();
+    const title = this._config.title || "";
 
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
           font-family: var(--paper-font-body1_-_font-family, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+          --ghc-surface: var(--ha-card-background, #16171a);
+          --ghc-border: rgba(255, 255, 255, 0.08);
+          --ghc-text: #f8fafc;
+          --ghc-text-muted: rgba(255, 255, 255, 0.56);
         }
         ha-card {
-          padding: 16px;
+          padding: 18px 20px;
           box-sizing: border-box;
+          background: var(--ghc-surface);
+          border: 1px solid var(--ghc-border);
+          border-radius: 16px;
+          box-shadow: none;
+          overflow: hidden;
         }
         .card-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          margin-bottom: 14px;
+          margin-bottom: 16px;
+          min-width: 0;
+        }
+        .card-title-wrap {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+        }
+        .title-icon {
+          color: #86efac;
+          --mdc-icon-size: 20px;
+          flex-shrink: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
         .card-title {
-          font-size: 16px;
-          font-weight: 500;
-          color: var(--primary-text-color, #e1e1e1);
+          font-size: 19px;
+          font-weight: 600;
+          color: var(--ghc-text);
+          line-height: 1.2;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+          letter-spacing: -0.01em;
         }
         .card-temp {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 5px 12px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          color: #f8fafc;
           font-size: 14px;
-          font-weight: 500;
-          color: var(--secondary-text-color, #9b9b9b);
+          font-weight: 600;
+          line-height: 1;
           cursor: pointer;
           flex-shrink: 0;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
         }
         .card-temp:hover {
-          color: var(--primary-text-color, #ffffff);
+          background: rgba(255, 255, 255, 0.08);
+          border-color: rgba(255, 255, 255, 0.2);
+        }
+        .temp-icon {
+          color: #f59e0b;
+          --mdc-icon-size: 16px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
         .gh-outline {
-          border: 2px solid var(--divider-color, rgba(255, 255, 255, 0.22));
-          border-radius: 10px;
-          padding: 10px;
-          background-color: rgba(127, 127, 127, 0.03);
+          border: 1px solid var(--ghc-border);
+          border-radius: 14px;
+          padding: 12px;
+          background: rgba(0, 0, 0, 0.22);
         }
         .preview-grid {
           display: grid;
           grid-template-columns: repeat(${numCols}, minmax(0, 1fr));
-          grid-template-rows: repeat(${numRows}, minmax(68px, auto));
+          grid-template-rows: repeat(${numRows}, minmax(132px, auto));
           gap: 0;
+          min-width: 0;
         }
         .gh-cell {
-          min-height: 68px;
+          min-height: 132px;
           box-sizing: border-box;
-          transition: background-color 0.2s ease, border-color 0.2s ease, filter 0.15s ease;
+          transition: filter 0.15s ease, border-color 0.2s ease;
+          min-width: 0;
         }
         .gh-cell.interactive {
           cursor: pointer;
         }
         .gh-cell.interactive:hover {
-          filter: brightness(1.15);
+          filter: brightness(1.08);
         }
         .gh-zone-label {
           pointer-events: none;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          padding: 10px 12px;
+          gap: 10px;
+          padding: 16px 18px;
           box-sizing: border-box;
           z-index: 2;
           min-width: 0;
+          overflow: hidden;
+        }
+        .zone-top {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 10px;
+          min-width: 0;
+        }
+        .zone-name-wrap {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          flex: 1;
+        }
+        .zone-icon {
+          --mdc-icon-size: 16px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          opacity: 0.95;
         }
         .zone-name {
-          font-size: 12px;
+          font-size: 14px;
           font-weight: 500;
-          color: var(--secondary-text-color, #b5b5b5);
-          line-height: 1.3;
+          color: #f1f5f9;
+          line-height: 1.25;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+          min-width: 0;
         }
-        .zone-val {
-          font-size: 20px;
+        .zone-status {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 3px 9px;
+          border-radius: 999px;
+          font-size: 10px;
           font-weight: 700;
-          color: var(--primary-text-color, #ffffff);
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: #ffffff;
+          line-height: 1.2;
+          flex-shrink: 0;
+          white-space: nowrap;
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
+        }
+        .zone-mid {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-width: 0;
+        }
+        .zone-value {
+          display: flex;
+          align-items: baseline;
+          gap: 2px;
+          color: var(--ghc-text);
+          font-variant-numeric: tabular-nums;
           line-height: 1;
+          white-space: nowrap;
+        }
+        .zone-value-num {
+          font-size: 32px;
+          font-weight: 700;
+          letter-spacing: -0.03em;
+        }
+        .zone-value-unit {
+          font-size: 18px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.72);
+          margin-left: 1px;
+        }
+        .zone-value-plain {
+          font-size: 24px;
+          font-weight: 700;
           letter-spacing: -0.02em;
-          margin-top: 8px;
+        }
+        .zone-bar-track {
+          width: 100%;
+          height: 6px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.08);
+          overflow: hidden;
+          position: relative;
+        }
+        .zone-bar-fill {
+          height: 100%;
+          border-radius: 999px;
+          min-width: 0;
+          transition: width 0.25s ease;
+          box-shadow: 0 0 10px rgba(255,255,255,0.08);
+        }
+        .zone-subtitle {
+          font-size: 11px;
+          color: rgba(255, 255, 255, 0.5);
+          line-height: 1.2;
         }
         .error-footer {
           font-size: 11px;
@@ -597,12 +762,18 @@ class GreenhouseZoneCard extends HTMLElement {
       </style>
       <ha-card>
         ${
-          this._config.title || tempText
+          title || tempText
             ? `<div class="card-header">
-                <span class="card-title">${escapeHtml(this._config.title || "")}</span>
+                <div class="card-title-wrap">
+                  <ha-icon class="title-icon" icon="mdi:greenhouse"></ha-icon>
+                  <span class="card-title">${escapeHtml(title || "")}</span>
+                </div>
                 ${
                   tempText
-                    ? `<span class="card-temp" id="temp-readout" title="${escapeHtml(this._config.temperature_entity)}">${escapeHtml(tempText)}</span>`
+                    ? `<div class="card-temp" id="temp-readout" title="${escapeHtml(this._config.temperature_entity)}">
+                        <ha-icon class="temp-icon" icon="mdi:thermometer"></ha-icon>
+                        <span>${escapeHtml(tempText)}</span>
+                      </div>`
                     : ""
                 }
               </div>`
@@ -637,9 +808,11 @@ class GreenhouseZoneCard extends HTMLElement {
         cell.style.gridColumn = `${c + 1} / ${c + 2}`;
 
         if (id === ".") {
-          cell.style.margin = "3px";
-          cell.style.borderRadius = "6px";
-          cell.style.border = "1px dashed var(--divider-color, rgba(255,255,255,0.08))";
+          cell.style.margin = "5px";
+          cell.style.borderRadius = "10px";
+          cell.style.border = "1px dashed rgba(255,255,255,0.08)";
+          cell.style.background = "rgba(255,255,255,0.01)";
+          cell.style.minHeight = "0";
         } else {
           const zState = this._getZoneState(id);
           const mStyle = getMoistureStyle(
@@ -655,24 +828,24 @@ class GreenhouseZoneCard extends HTMLElement {
           const sameLeft = c > 0 && matrix[r][c - 1] === id;
           const sameRight = c < numCols - 1 && matrix[r][c + 1] === id;
 
-          cell.style.backgroundColor = mStyle.bg;
+          cell.style.background = mStyle.gradient;
           cell.style.borderStyle = isIslandError ? "dashed" : "solid";
           cell.style.borderColor = borderColor;
 
-          cell.style.borderTopWidth = sameTop ? "0px" : "1.5px";
-          cell.style.borderBottomWidth = sameBottom ? "0px" : "1.5px";
-          cell.style.borderLeftWidth = sameLeft ? "0px" : "1.5px";
-          cell.style.borderRightWidth = sameRight ? "0px" : "1.5px";
+          cell.style.borderTopWidth = sameTop ? "0px" : "1px";
+          cell.style.borderBottomWidth = sameBottom ? "0px" : "1px";
+          cell.style.borderLeftWidth = sameLeft ? "0px" : "1px";
+          cell.style.borderRightWidth = sameRight ? "0px" : "1px";
 
-          cell.style.marginTop = sameTop ? "0px" : "3px";
-          cell.style.marginBottom = sameBottom ? "0px" : "3px";
-          cell.style.marginLeft = sameLeft ? "0px" : "3px";
-          cell.style.marginRight = sameRight ? "0px" : "3px";
+          cell.style.marginTop = sameTop ? "0px" : "5px";
+          cell.style.marginBottom = sameBottom ? "0px" : "5px";
+          cell.style.marginLeft = sameLeft ? "0px" : "5px";
+          cell.style.marginRight = sameRight ? "0px" : "5px";
 
-          const tl = !sameTop && !sameLeft ? "8px" : "0px";
-          const tr = !sameTop && !sameRight ? "8px" : "0px";
-          const bl = !sameBottom && !sameLeft ? "8px" : "0px";
-          const br = !sameBottom && !sameRight ? "8px" : "0px";
+          const tl = !sameTop && !sameLeft ? "12px" : "0px";
+          const tr = !sameTop && !sameRight ? "12px" : "0px";
+          const bl = !sameBottom && !sameLeft ? "12px" : "0px";
+          const br = !sameBottom && !sameRight ? "12px" : "0px";
           cell.style.borderRadius = `${tl} ${tr} ${br} ${bl}`;
 
           if (zState.entity) {
@@ -690,14 +863,44 @@ class GreenhouseZoneCard extends HTMLElement {
       if (!zPoly.labelRect) continue;
       const zState = this._getZoneState(id);
       const rect = zPoly.labelRect;
+      const mStyle = getMoistureStyle(
+        zState.numericVal,
+        this._config.dry_threshold,
+        this._config.wet_threshold
+      );
+      const pct = zState.numericVal === null || Number.isNaN(zState.numericVal)
+        ? 0
+        : Math.max(0, Math.min(100, zState.numericVal));
+      const hasNumeric = zState.numericVal !== null && !Number.isNaN(zState.numericVal);
 
       const overlay = document.createElement("div");
       overlay.className = "gh-zone-label";
       overlay.style.gridRow = `${rect.minR + 1} / ${rect.maxR + 2}`;
       overlay.style.gridColumn = `${rect.minC + 1} / ${rect.maxC + 2}`;
+
+      const iconHtml = zState.icon
+        ? `<ha-icon class="zone-icon" icon="${escapeHtml(zState.icon)}" style="color:${escapeHtml(mStyle.bar)}"></ha-icon>`
+        : "";
+
+      const valueHtml = hasNumeric
+        ? `<span class="zone-value-num">${escapeHtml(zState.displayNumber)}</span><span class="zone-value-unit">${escapeHtml(zState.displayUnit)}</span>`
+        : `<span class="zone-value-plain">${escapeHtml(zState.displayVal)}</span>`;
+
       overlay.innerHTML = `
-        <span class="zone-name">${escapeHtml(zState.name)}</span>
-        <span class="zone-val">${escapeHtml(zState.displayVal)}</span>
+        <div class="zone-top">
+          <div class="zone-name-wrap">
+            ${iconHtml}
+            <span class="zone-name" title="${escapeHtml(zState.name)}">${escapeHtml(zState.name)}</span>
+          </div>
+          <span class="zone-status" style="background:${escapeHtml(mStyle.pillBg)};">${escapeHtml(mStyle.status)}</span>
+        </div>
+        <div class="zone-mid">
+          <div class="zone-value">${valueHtml}</div>
+          <div class="zone-bar-track" aria-hidden="true">
+            <div class="zone-bar-fill" style="width:${pct}%;background:${escapeHtml(mStyle.bar)};"></div>
+          </div>
+          <div class="zone-subtitle">Soil Moisture</div>
+        </div>
       `;
       previewEl.appendChild(overlay);
     }

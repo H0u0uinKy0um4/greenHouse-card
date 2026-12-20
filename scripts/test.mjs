@@ -28,10 +28,14 @@ const islandParse = parsePolyominoes(normalizeLayoutLines(["1.1", "...", "222"])
 assert.equal(islandParse.disconnectedIds.has("1"), true);
 assert.equal(islandParse.disconnectedIds.has("2"), false);
 
-assert.equal(getMoistureStyle(20, 30, 75).border, "#d97706");
+assert.equal(getMoistureStyle(20, 30, 75).border, "#f59e0b");
+assert.equal(getMoistureStyle(20, 30, 75).status, "DRY");
 assert.equal(getMoistureStyle(50, 30, 75).border, "#22c55e");
+assert.equal(getMoistureStyle(50, 30, 75).status, "OPTIMAL");
 assert.equal(getMoistureStyle(85, 30, 75).border, "#3b82f6");
+assert.equal(getMoistureStyle(85, 30, 75).status, "WET");
 assert.equal(getMoistureStyle(null, 30, 75).border, "#64748b");
+assert.equal(getMoistureStyle(null, 30, 75).status, "UNKNOWN");
 
 // 2. Integration test on bundled greenhouse-zone-card.js
 function makeEl(tag = "div") {
@@ -130,7 +134,7 @@ card.hass = {
   },
 };
 
-assert.equal(card.getCardSize(), 4);
+assert.equal(card.getCardSize(), 5);
 assert.ok(card.shadowRoot.innerHTML.includes("24.5 °C"));
 assert.ok(card.shadowRoot.innerHTML.includes("Greenhouse"));
 

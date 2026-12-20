@@ -123,13 +123,41 @@ export function parsePolyominoes(matrix) {
 
 export function getMoistureStyle(val, dryThreshold, wetThreshold) {
   if (val === null || Number.isNaN(val)) {
-    return { bg: "rgba(148, 163, 184, 0.12)", border: "#64748b" };
+    return {
+      bg: "rgba(148, 163, 184, 0.10)",
+      border: "#64748b",
+      gradient: "linear-gradient(180deg, rgba(100,116,139,0.22) 0%, rgba(30,41,59,0.12) 100%)",
+      bar: "#94a3b8",
+      pillBg: "#475569",
+      status: "UNKNOWN",
+    };
   }
   if (val < dryThreshold) {
-    return { bg: "rgba(217, 119, 6, 0.22)", border: "#d97706" };
+    return {
+      bg: "rgba(217, 119, 6, 0.22)",
+      border: "#f59e0b",
+      gradient: "linear-gradient(180deg, rgba(217,119,6,0.32) 0%, rgba(120,53,15,0.14) 100%)",
+      bar: "#f59e0b",
+      pillBg: "#b45309",
+      status: "DRY",
+    };
   }
   if (val > wetThreshold) {
-    return { bg: "rgba(59, 130, 246, 0.24)", border: "#3b82f6" };
+    return {
+      bg: "rgba(59, 130, 246, 0.24)",
+      border: "#3b82f6",
+      gradient: "linear-gradient(180deg, rgba(37,99,235,0.32) 0%, rgba(30,58,138,0.14) 100%)",
+      bar: "#3b82f6",
+      pillBg: "#2563eb",
+      status: "WET",
+    };
   }
-  return { bg: "rgba(34, 197, 94, 0.20)", border: "#22c55e" };
+  return {
+    bg: "rgba(34, 197, 94, 0.20)",
+    border: "#22c55e",
+    gradient: "linear-gradient(180deg, rgba(22,163,74,0.32) 0%, rgba(20,83,45,0.14) 100%)",
+    bar: "#22c55e",
+    pillBg: "#16a34a",
+    status: "OPTIMAL",
+  };
 }
