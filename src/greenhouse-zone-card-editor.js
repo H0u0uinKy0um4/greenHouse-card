@@ -1,5 +1,6 @@
 import { DEFAULT_LAYOUT, getZoneVisualColor } from "./constants.js";
 import { EDITOR_STYLES } from "./editor-styles.js";
+import { localize } from "./localize.js";
 import { normalizeLayoutLines, parsePolyominoes } from "./grid-utils.js";
 
 const GENERAL_SCHEMA = [
@@ -21,11 +22,11 @@ const GENERAL_SCHEMA = [
   },
 ];
 
-const GENERAL_LABELS = {
-  title: "Card Title",
-  temperature_entity: "Temperature Entity",
-  dry_threshold: "Dry Threshold",
-  wet_threshold: "Wet Threshold",
+const GENERAL_LABEL_KEYS = {
+  title: "card_title",
+  temperature_entity: "temperature_sensor",
+  dry_threshold: "dry_threshold",
+  wet_threshold: "wet_threshold",
 };
 
 const ZONE_SCHEMA = [
@@ -39,9 +40,9 @@ const ZONE_SCHEMA = [
   },
 ];
 
-const ZONE_LABELS = {
-  name: "Zone Name",
-  entity: "Moisture Sensor",
+const ZONE_LABEL_KEYS = {
+  name: "zone_name",
+  entity: "zone_entity",
 };
 
 export class GreenhouseZoneCardEditor extends HTMLElement {
@@ -51,6 +52,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._initialized = false;
+    this._lastLang = "en";
 
     this._activeBrush = "1";
     this._extraBrushes = ["1", "2", "3", "4"];
@@ -98,12 +100,50 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._hass = hass;
     if (!this._initialized) return;
 
+    const lang = (hass?.locale?.language || hass?.language || "en").toLowerCase();
+    const normalized = lang.startsWith("cs") ? "cs" : "en";
+    if (normalized !== this._lastLang) {
+      this._lastLang = normalized;
+      this._refreshLocalizedShell();
+    }
+
     const generalForm = this.shadowRoot.getElementById("general-form");
-    if (generalForm) generalForm.hass = hass;
+    if (generalForm) {
+      generalForm.hass = hass;
+      generalForm.computeLabel = (s) => this._t(GENERAL_LABEL_KEYS[s.name] || s.name);
+    }
 
     this.shadowRoot.querySelectorAll(".zone-form").forEach((zf) => {
       zf.hass = hass;
+      zf.computeLabel = (s) => this._t(ZONE_LABEL_KEYS[s.name] || s.name, { id: zf.dataset?.zoneId || "" });
     });
+  }
+
+  _refreshLocalizedShell() {
+    const setText = (id, value) => {
+      const el = this.shadowRoot.getElementById(id);
+      if (el) el.textContent = value;
+    };
+    const setTitle = (id, value) => {
+      const el = this.shadowRoot.getElementById(id);
+      if (el) el.title = value;
+    };
+    setText("grid-layout-title", this._t("grid_layout"));
+    setText("zone-sensors-title", this._t("zone_sensors"));
+    setTitle("rem-row-btn", this._t("remove_row"));
+    setTitle("add-row-btn", this._t("add_row"));
+    setTitle("rem-col-btn", this._t("remove_column"));
+    setTitle("add-col-btn", this._t("add_column"));
+    setText("autofix-btn", this._t("split_ids"));
+    // stepper labels are static-positioned spans; easiest to rebuild shell labels
+    const labels = this.shadowRoot.querySelectorAll(".stepper-label");
+    if (labels[0]) labels[0].textContent = this._t("row");
+    if (labels[1]) labels[1].textContent = this._t("col");
+    const hint = this.shadowRoot.getElementById("grid-hint");
+    if (hint) hint.textContent = this._t("grid_hint");
+    this._renderBrushPalette();
+    this._syncValidationBanner();
+    this._renderZonesList();
   }
 
   _emitConfig() {
@@ -149,6 +189,10 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     this._setLayoutFromMatrix(cleaned);
   }
 
+  _t(key, vars) {
+    return localize(this._hass, key, vars);
+  }
+
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
@@ -158,26 +202,26 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
         <div class="section">
           <div class="section-header">
             <div style="display:flex;align-items:center;gap:8px;">
-              <h3 class="section-title">Grid Layout</h3>
+              <h3 class="section-title" id="grid-layout-title">${this._t("grid_layout")}</h3>
               <span id="grid-dim-badge" class="dim-badge mono">4 × 3</span>
             </div>
             <div class="steppers">
               <div class="stepper-group">
-                <button type="button" id="rem-row-btn" class="stepper-btn" title="Remove Row">−</button>
-                <span class="stepper-label">Row</span>
-                <button type="button" id="add-row-btn" class="stepper-btn" title="Add Row">+</button>
+                <button type="button" id="rem-row-btn" class="stepper-btn" title="${this._t("remove_row")}">−</button>
+                <span class="stepper-label">${this._t("row")}</span>
+                <button type="button" id="add-row-btn" class="stepper-btn" title="${this._t("add_row")}">+</button>
               </div>
               <div class="stepper-group">
-                <button type="button" id="rem-col-btn" class="stepper-btn" title="Remove Column">−</button>
-                <span class="stepper-label">Col</span>
-                <button type="button" id="add-col-btn" class="stepper-btn" title="Add Column">+</button>
+                <button type="button" id="rem-col-btn" class="stepper-btn" title="${this._t("remove_column")}">−</button>
+                <span class="stepper-label">${this._t("col")}</span>
+                <button type="button" id="add-col-btn" class="stepper-btn" title="${this._t("add_column")}">+</button>
               </div>
             </div>
           </div>
 
           <div class="brush-bar">
             <div id="brush-palette" class="brush-palette"></div>
-            <span class="hint">Drag or click · Alt freehand</span>
+            <span class="hint" id="grid-hint">${this._t("grid_hint")}</span>
           </div>
 
           <div class="blueprint-surface">
@@ -186,13 +230,13 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
           <ha-alert id="validation-banner" alert-type="warning" style="display:none;">
             <span id="validation-msg"></span>
-            <ha-button slot="action" id="autofix-btn">Split IDs</ha-button>
+            <ha-button slot="action" id="autofix-btn">${this._t("split_ids")}</ha-button>
           </ha-alert>
         </div>
 
         <div class="section">
           <div class="section-header">
-            <h3 class="section-title">Zone Sensors</h3>
+            <h3 class="section-title" id="zone-sensors-title">${this._t("zone_sensors")}</h3>
           </div>
           <div id="zones-config-list" class="zones-list"></div>
         </div>
@@ -201,7 +245,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
     const generalForm = this.shadowRoot.getElementById("general-form");
     generalForm.schema = GENERAL_SCHEMA;
-    generalForm.computeLabel = (s) => GENERAL_LABELS[s.name] || s.name;
+    generalForm.computeLabel = (s) => this._t(GENERAL_LABEL_KEYS[s.name] || s.name);
     generalForm.hass = this._hass;
     generalForm.addEventListener("value-changed", (e) => {
       e.stopPropagation();
@@ -283,7 +327,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     const msgEl = this.shadowRoot.getElementById("validation-msg");
     if (disconnectedIds.size > 0) {
       banner.style.display = "block";
-      msgEl.textContent = `Zone ${Array.from(disconnectedIds).join(", ")} has disconnected islands. Each sensor zone should be one continuous area.`;
+      msgEl.textContent = this._t("disconnected_islands_editor", { zones: Array.from(disconnectedIds).join(", ") });
     } else {
       banner.style.display = "none";
     }
@@ -304,7 +348,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = id;
-      btn.title = `Brush: Zone ${id}`;
+      btn.title = this._t("brush_zone", { id });
       btn.className = "brush-btn mono";
 
       if (isActive) {
@@ -325,7 +369,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.textContent = "+";
-    addBtn.title = "Add next Zone ID";
+    addBtn.title = this._t("add_next_zone_id");
     addBtn.className = "brush-btn mono";
     addBtn.addEventListener("click", () => {
       const candidates = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -341,7 +385,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     const remBtn = document.createElement("button");
     remBtn.type = "button";
     remBtn.textContent = "−";
-    remBtn.title = this._activeBrush !== "." ? `Remove Zone ${this._activeBrush}` : "Select a zone to remove";
+    remBtn.title = this._activeBrush !== "." ? this._t("remove_zone", { id: this._activeBrush }) : this._t("select_zone_to_remove");
     remBtn.className = "brush-btn mono";
     remBtn.disabled = this._activeBrush === ".";
     remBtn.style.opacity = this._activeBrush === "." ? "0.4" : "1";
@@ -354,8 +398,8 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
 
     const pathBtn = document.createElement("button");
     pathBtn.type = "button";
-    pathBtn.innerHTML = `<span class="mono" style="font-weight:700;">·</span><span>Path</span>`;
-    pathBtn.title = "Walkway / Empty Space (.)";
+    pathBtn.innerHTML = `<span class="mono" style="font-weight:700;">·</span><span>${this._t("path")}</span>`;
+    pathBtn.title = this._t("walkway_empty");
     const isPathActive = this._activeBrush === ".";
     pathBtn.className = "path-btn";
     pathBtn.style.backgroundColor = isPathActive ? "var(--primary-color, #38bdf8)" : "transparent";
@@ -585,7 +629,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
     listEl.innerHTML = "";
 
     if (activeIds.length === 0) {
-      listEl.innerHTML = `<p class="hint">Paint at least one zone in the grid above to map sensors.</p>`;
+      listEl.innerHTML = `<p class="hint">${this._t("paint_zone_hint")}</p>`;
       return;
     }
 
@@ -607,7 +651,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
       form.className = "zone-form";
       form.dataset.zoneId = id;
       form.schema = ZONE_SCHEMA;
-      form.computeLabel = (s) => ZONE_LABELS[s.name] || s.name;
+      form.computeLabel = (s) => this._t(ZONE_LABEL_KEYS[s.name] || s.name, { id });
       form.hass = this._hass;
       form.data = { name: zData.name || "", entity: zData.entity || "" };
       form.addEventListener("value-changed", (e) => {
@@ -623,7 +667,7 @@ export class GreenhouseZoneCardEditor extends HTMLElement {
       removeBtn.type = "button";
       removeBtn.className = "zone-remove-btn";
       removeBtn.textContent = "×";
-      removeBtn.title = `Remove Zone ${id}`;
+      removeBtn.title = this._t("remove_zone", { id });
       removeBtn.addEventListener("click", () => this._removeZone(id));
 
       row.appendChild(badge);

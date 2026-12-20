@@ -3,7 +3,7 @@
  * Source files live in ./src/ — run `npm run build` after editing.
  */
 /* --- src/constants.js --- */
-const CARD_VERSION = "1.0.4";
+const CARD_VERSION = "1.0.5";
 
 const DEFAULT_LAYOUT = ["2223", "2223", "2211"];
 
@@ -23,6 +23,92 @@ function getZoneVisualColor(id) {
   const code = id.charCodeAt(0);
   const idx = code >= 49 && code <= 57 ? code - 49 : code % ZONE_COLORS.length;
   return ZONE_COLORS[Math.abs(idx) % ZONE_COLORS.length];
+}
+
+/* --- src/localize.js --- */
+const TRANSLATIONS = {
+  en: {
+    soil_moisture: "Soil Moisture",
+    status_dry: "DRY",
+    status_optimal: "OPTIMAL",
+    status_wet: "WET",
+    status_unknown: "UNKNOWN",
+    disconnected_islands: "Disconnected islands detected for Zone {zones}. Use \"Split IDs\" in the visual editor.",
+    disconnected_islands_editor: "Zone {zones} has disconnected islands. Each sensor zone should be one continuous area.",
+    split_ids: "Split IDs",
+    grid_layout: "Grid Layout",
+    zone_sensors: "Zone Sensors",
+    remove_row: "Remove Row",
+    add_row: "Add Row",
+    remove_column: "Remove Column",
+    add_column: "Add Column",
+    row: "Row",
+    col: "Col",
+    brush_zone: "Brush: Zone {id}",
+    add_next_zone_id: "Add next Zone ID",
+    remove_zone: "Remove Zone {id}",
+    select_zone_to_remove: "Select a zone to remove",
+    walkway_empty: "Walkway / Empty Space (.)",
+    path: "Path",
+    paint_zone_hint: "Paint at least one zone in the grid above to map sensors.",
+    grid_hint: "Drag or click · Alt freehand",
+    zone_name: "Zone {id} name",
+    zone_entity: "Zone {id} sensor entity",
+    zone_fallback: "Zone {id}",
+    card_title: "Card Title",
+    temperature_sensor: "Greenhouse Temperature Sensor",
+    dry_threshold: "Dry threshold (%)",
+    wet_threshold: "Wet threshold (%)",
+  },
+  cs: {
+    soil_moisture: "Vlhkost půdy",
+    status_dry: "SUCHO",
+    status_optimal: "OPTIMÁLNÍ",
+    status_wet: "MOKRO",
+    status_unknown: "NEZNÁMÉ",
+    disconnected_islands: "Zjištěny oddělené ostrovy u zóny {zones}. Použijte „Rozdělit ID“ ve vizuálním editoru.",
+    disconnected_islands_editor: "Zóna {zones} má oddělené ostrovy. Každá zóna senzoru by měla tvořit jednu souvislou oblast.",
+    split_ids: "Rozdělit ID",
+    grid_layout: "Rozložení mřížky",
+    zone_sensors: "Senzory zón",
+    remove_row: "Odebrat řádek",
+    add_row: "Přidat řádek",
+    remove_column: "Odebrat sloupec",
+    add_column: "Přidat sloupec",
+    row: "Řádek",
+    col: "Sloupec",
+    brush_zone: "Štětec: Zóna {id}",
+    add_next_zone_id: "Přidat další ID zóny",
+    remove_zone: "Odstranit zónu {id}",
+    select_zone_to_remove: "Vyberte zónu k odstranění",
+    walkway_empty: "Cesta / prázdné místo (.)",
+    path: "Cesta",
+    paint_zone_hint: "Nakreslete do mřížky alespoň jednu zónu pro přiřazení senzorů.",
+    grid_hint: "Táhněte nebo klikněte · Alt pro volné kreslení",
+    zone_name: "Název zóny {id}",
+    zone_entity: "Senzor zóny {id}",
+    zone_fallback: "Zóna {id}",
+    card_title: "Název karty",
+    temperature_sensor: "Senzor teploty ve skleníku",
+    dry_threshold: "Práh sucha (%)",
+    wet_threshold: "Práh mokra (%)",
+  },
+};
+
+function getLang(hass) {
+  const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (raw.startsWith("cs")) return "cs";
+  return "en";
+}
+
+function localize(hass, key, vars = {}) {
+  const lang = getLang(hass);
+  const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  let str = dict[key] ?? TRANSLATIONS.en[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) {
+    str = str.replaceAll(`{${k}}`, String(v));
+  }
+  return str;
 }
 
 /* --- src/grid-utils.js --- */
@@ -451,18 +537,20 @@ class GreenhouseZoneCard extends HTMLElement {
   _computeEntitySnapshot() {
     if (!this._hass || !this._config) return "";
     const entities = [];
+    const lang = this._hass?.locale?.language || this._hass?.language || "en";
     if (this._config.temperature_entity) {
       entities.push(this._config.temperature_entity);
     }
     for (const z of Object.values(this._config.zones)) {
       if (z && z.entity) entities.push(z.entity);
     }
-    return entities
+    const entitySnap = entities
       .map((eid) => {
         const st = this._hass.states[eid];
         return st ? `${eid}:${st.state}:${st.attributes?.unit_of_measurement || ""}` : `${eid}:missing`;
       })
       .join("|");
+    return `${lang}::${entitySnap}`;
   }
 
   getCardSize() {
@@ -504,7 +592,7 @@ class GreenhouseZoneCard extends HTMLElement {
 
   _getZoneState(id) {
     const zCfg = this._config.zones?.[id] || {};
-    const name = zCfg.name || `Zone ${id}`;
+    const name = zCfg.name || localize(this._hass, "zone_fallback", { id });
     const entity = zCfg.entity || "";
     const icon = zCfg.icon || "";
     const stateObj = entity ? this._hass?.states?.[entity] : null;
@@ -784,9 +872,11 @@ class GreenhouseZoneCard extends HTMLElement {
         </div>
         ${
           disconnectedIds.size > 0
-            ? `<p class="error-footer">Disconnected islands detected for Zone ${escapeHtml(
-                Array.from(disconnectedIds).join(", ")
-              )}. Use "Split IDs" in the visual editor.</p>`
+            ? `<p class="error-footer">${escapeHtml(
+                localize(this._hass, "disconnected_islands", {
+                  zones: Array.from(disconnectedIds).join(", "),
+                })
+              )}</p>`
             : ""
         }
       </ha-card>
@@ -886,20 +976,22 @@ class GreenhouseZoneCard extends HTMLElement {
         ? `<span class="zone-value-num">${escapeHtml(zState.displayNumber)}</span><span class="zone-value-unit">${escapeHtml(zState.displayUnit)}</span>`
         : `<span class="zone-value-plain">${escapeHtml(zState.displayVal)}</span>`;
 
+      const statusLabel = localize(this._hass, `status_${String(mStyle.status).toLowerCase()}`);
+
       overlay.innerHTML = `
         <div class="zone-top">
           <div class="zone-name-wrap">
             ${iconHtml}
             <span class="zone-name" title="${escapeHtml(zState.name)}">${escapeHtml(zState.name)}</span>
           </div>
-          <span class="zone-status" style="background:${escapeHtml(mStyle.pillBg)};">${escapeHtml(mStyle.status)}</span>
+          <span class="zone-status" style="background:${escapeHtml(mStyle.pillBg)};">${escapeHtml(statusLabel)}</span>
         </div>
         <div class="zone-mid">
           <div class="zone-value">${valueHtml}</div>
           <div class="zone-bar-track" aria-hidden="true">
             <div class="zone-bar-fill" style="width:${pct}%;background:${escapeHtml(mStyle.bar)};"></div>
           </div>
-          <div class="zone-subtitle">Soil Moisture</div>
+          <div class="zone-subtitle">${escapeHtml(localize(this._hass, "soil_moisture"))}</div>
         </div>
       `;
       previewEl.appendChild(overlay);
@@ -927,11 +1019,11 @@ const GENERAL_SCHEMA = [
   },
 ];
 
-const GENERAL_LABELS = {
-  title: "Card Title",
-  temperature_entity: "Temperature Entity",
-  dry_threshold: "Dry Threshold",
-  wet_threshold: "Wet Threshold",
+const GENERAL_LABEL_KEYS = {
+  title: "card_title",
+  temperature_entity: "temperature_sensor",
+  dry_threshold: "dry_threshold",
+  wet_threshold: "wet_threshold",
 };
 
 const ZONE_SCHEMA = [
@@ -945,9 +1037,9 @@ const ZONE_SCHEMA = [
   },
 ];
 
-const ZONE_LABELS = {
-  name: "Zone Name",
-  entity: "Moisture Sensor",
+const ZONE_LABEL_KEYS = {
+  name: "zone_name",
+  entity: "zone_entity",
 };
 
 class GreenhouseZoneCardEditor extends HTMLElement {
@@ -957,6 +1049,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._initialized = false;
+    this._lastLang = "en";
 
     this._activeBrush = "1";
     this._extraBrushes = ["1", "2", "3", "4"];
@@ -1004,12 +1097,50 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     this._hass = hass;
     if (!this._initialized) return;
 
+    const lang = (hass?.locale?.language || hass?.language || "en").toLowerCase();
+    const normalized = lang.startsWith("cs") ? "cs" : "en";
+    if (normalized !== this._lastLang) {
+      this._lastLang = normalized;
+      this._refreshLocalizedShell();
+    }
+
     const generalForm = this.shadowRoot.getElementById("general-form");
-    if (generalForm) generalForm.hass = hass;
+    if (generalForm) {
+      generalForm.hass = hass;
+      generalForm.computeLabel = (s) => this._t(GENERAL_LABEL_KEYS[s.name] || s.name);
+    }
 
     this.shadowRoot.querySelectorAll(".zone-form").forEach((zf) => {
       zf.hass = hass;
+      zf.computeLabel = (s) => this._t(ZONE_LABEL_KEYS[s.name] || s.name, { id: zf.dataset?.zoneId || "" });
     });
+  }
+
+  _refreshLocalizedShell() {
+    const setText = (id, value) => {
+      const el = this.shadowRoot.getElementById(id);
+      if (el) el.textContent = value;
+    };
+    const setTitle = (id, value) => {
+      const el = this.shadowRoot.getElementById(id);
+      if (el) el.title = value;
+    };
+    setText("grid-layout-title", this._t("grid_layout"));
+    setText("zone-sensors-title", this._t("zone_sensors"));
+    setTitle("rem-row-btn", this._t("remove_row"));
+    setTitle("add-row-btn", this._t("add_row"));
+    setTitle("rem-col-btn", this._t("remove_column"));
+    setTitle("add-col-btn", this._t("add_column"));
+    setText("autofix-btn", this._t("split_ids"));
+    // stepper labels are static-positioned spans; easiest to rebuild shell labels
+    const labels = this.shadowRoot.querySelectorAll(".stepper-label");
+    if (labels[0]) labels[0].textContent = this._t("row");
+    if (labels[1]) labels[1].textContent = this._t("col");
+    const hint = this.shadowRoot.getElementById("grid-hint");
+    if (hint) hint.textContent = this._t("grid_hint");
+    this._renderBrushPalette();
+    this._syncValidationBanner();
+    this._renderZonesList();
   }
 
   _emitConfig() {
@@ -1055,6 +1186,10 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     this._setLayoutFromMatrix(cleaned);
   }
 
+  _t(key, vars) {
+    return localize(this._hass, key, vars);
+  }
+
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>${EDITOR_STYLES}</style>
@@ -1064,26 +1199,26 @@ class GreenhouseZoneCardEditor extends HTMLElement {
         <div class="section">
           <div class="section-header">
             <div style="display:flex;align-items:center;gap:8px;">
-              <h3 class="section-title">Grid Layout</h3>
+              <h3 class="section-title" id="grid-layout-title">${this._t("grid_layout")}</h3>
               <span id="grid-dim-badge" class="dim-badge mono">4 × 3</span>
             </div>
             <div class="steppers">
               <div class="stepper-group">
-                <button type="button" id="rem-row-btn" class="stepper-btn" title="Remove Row">−</button>
-                <span class="stepper-label">Row</span>
-                <button type="button" id="add-row-btn" class="stepper-btn" title="Add Row">+</button>
+                <button type="button" id="rem-row-btn" class="stepper-btn" title="${this._t("remove_row")}">−</button>
+                <span class="stepper-label">${this._t("row")}</span>
+                <button type="button" id="add-row-btn" class="stepper-btn" title="${this._t("add_row")}">+</button>
               </div>
               <div class="stepper-group">
-                <button type="button" id="rem-col-btn" class="stepper-btn" title="Remove Column">−</button>
-                <span class="stepper-label">Col</span>
-                <button type="button" id="add-col-btn" class="stepper-btn" title="Add Column">+</button>
+                <button type="button" id="rem-col-btn" class="stepper-btn" title="${this._t("remove_column")}">−</button>
+                <span class="stepper-label">${this._t("col")}</span>
+                <button type="button" id="add-col-btn" class="stepper-btn" title="${this._t("add_column")}">+</button>
               </div>
             </div>
           </div>
 
           <div class="brush-bar">
             <div id="brush-palette" class="brush-palette"></div>
-            <span class="hint">Drag or click · Alt freehand</span>
+            <span class="hint" id="grid-hint">${this._t("grid_hint")}</span>
           </div>
 
           <div class="blueprint-surface">
@@ -1092,13 +1227,13 @@ class GreenhouseZoneCardEditor extends HTMLElement {
 
           <ha-alert id="validation-banner" alert-type="warning" style="display:none;">
             <span id="validation-msg"></span>
-            <ha-button slot="action" id="autofix-btn">Split IDs</ha-button>
+            <ha-button slot="action" id="autofix-btn">${this._t("split_ids")}</ha-button>
           </ha-alert>
         </div>
 
         <div class="section">
           <div class="section-header">
-            <h3 class="section-title">Zone Sensors</h3>
+            <h3 class="section-title" id="zone-sensors-title">${this._t("zone_sensors")}</h3>
           </div>
           <div id="zones-config-list" class="zones-list"></div>
         </div>
@@ -1107,7 +1242,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
 
     const generalForm = this.shadowRoot.getElementById("general-form");
     generalForm.schema = GENERAL_SCHEMA;
-    generalForm.computeLabel = (s) => GENERAL_LABELS[s.name] || s.name;
+    generalForm.computeLabel = (s) => this._t(GENERAL_LABEL_KEYS[s.name] || s.name);
     generalForm.hass = this._hass;
     generalForm.addEventListener("value-changed", (e) => {
       e.stopPropagation();
@@ -1189,7 +1324,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     const msgEl = this.shadowRoot.getElementById("validation-msg");
     if (disconnectedIds.size > 0) {
       banner.style.display = "block";
-      msgEl.textContent = `Zone ${Array.from(disconnectedIds).join(", ")} has disconnected islands. Each sensor zone should be one continuous area.`;
+      msgEl.textContent = this._t("disconnected_islands_editor", { zones: Array.from(disconnectedIds).join(", ") });
     } else {
       banner.style.display = "none";
     }
@@ -1210,7 +1345,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = id;
-      btn.title = `Brush: Zone ${id}`;
+      btn.title = this._t("brush_zone", { id });
       btn.className = "brush-btn mono";
 
       if (isActive) {
@@ -1231,7 +1366,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.textContent = "+";
-    addBtn.title = "Add next Zone ID";
+    addBtn.title = this._t("add_next_zone_id");
     addBtn.className = "brush-btn mono";
     addBtn.addEventListener("click", () => {
       const candidates = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -1247,7 +1382,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     const remBtn = document.createElement("button");
     remBtn.type = "button";
     remBtn.textContent = "−";
-    remBtn.title = this._activeBrush !== "." ? `Remove Zone ${this._activeBrush}` : "Select a zone to remove";
+    remBtn.title = this._activeBrush !== "." ? this._t("remove_zone", { id: this._activeBrush }) : this._t("select_zone_to_remove");
     remBtn.className = "brush-btn mono";
     remBtn.disabled = this._activeBrush === ".";
     remBtn.style.opacity = this._activeBrush === "." ? "0.4" : "1";
@@ -1260,8 +1395,8 @@ class GreenhouseZoneCardEditor extends HTMLElement {
 
     const pathBtn = document.createElement("button");
     pathBtn.type = "button";
-    pathBtn.innerHTML = `<span class="mono" style="font-weight:700;">·</span><span>Path</span>`;
-    pathBtn.title = "Walkway / Empty Space (.)";
+    pathBtn.innerHTML = `<span class="mono" style="font-weight:700;">·</span><span>${this._t("path")}</span>`;
+    pathBtn.title = this._t("walkway_empty");
     const isPathActive = this._activeBrush === ".";
     pathBtn.className = "path-btn";
     pathBtn.style.backgroundColor = isPathActive ? "var(--primary-color, #38bdf8)" : "transparent";
@@ -1491,7 +1626,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
     listEl.innerHTML = "";
 
     if (activeIds.length === 0) {
-      listEl.innerHTML = `<p class="hint">Paint at least one zone in the grid above to map sensors.</p>`;
+      listEl.innerHTML = `<p class="hint">${this._t("paint_zone_hint")}</p>`;
       return;
     }
 
@@ -1513,7 +1648,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
       form.className = "zone-form";
       form.dataset.zoneId = id;
       form.schema = ZONE_SCHEMA;
-      form.computeLabel = (s) => ZONE_LABELS[s.name] || s.name;
+      form.computeLabel = (s) => this._t(ZONE_LABEL_KEYS[s.name] || s.name, { id });
       form.hass = this._hass;
       form.data = { name: zData.name || "", entity: zData.entity || "" };
       form.addEventListener("value-changed", (e) => {
@@ -1529,7 +1664,7 @@ class GreenhouseZoneCardEditor extends HTMLElement {
       removeBtn.type = "button";
       removeBtn.className = "zone-remove-btn";
       removeBtn.textContent = "×";
-      removeBtn.title = `Remove Zone ${id}`;
+      removeBtn.title = this._t("remove_zone", { id });
       removeBtn.addEventListener("click", () => this._removeZone(id));
 
       row.appendChild(badge);

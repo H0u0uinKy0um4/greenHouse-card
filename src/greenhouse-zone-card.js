@@ -1,4 +1,5 @@
 import { DEFAULT_LAYOUT } from "./constants.js";
+import { localize } from "./localize.js";
 import {
   escapeHtml,
   getMoistureStyle,
@@ -66,18 +67,20 @@ export class GreenhouseZoneCard extends HTMLElement {
   _computeEntitySnapshot() {
     if (!this._hass || !this._config) return "";
     const entities = [];
+    const lang = this._hass?.locale?.language || this._hass?.language || "en";
     if (this._config.temperature_entity) {
       entities.push(this._config.temperature_entity);
     }
     for (const z of Object.values(this._config.zones)) {
       if (z && z.entity) entities.push(z.entity);
     }
-    return entities
+    const entitySnap = entities
       .map((eid) => {
         const st = this._hass.states[eid];
         return st ? `${eid}:${st.state}:${st.attributes?.unit_of_measurement || ""}` : `${eid}:missing`;
       })
       .join("|");
+    return `${lang}::${entitySnap}`;
   }
 
   getCardSize() {
@@ -119,7 +122,7 @@ export class GreenhouseZoneCard extends HTMLElement {
 
   _getZoneState(id) {
     const zCfg = this._config.zones?.[id] || {};
-    const name = zCfg.name || `Zone ${id}`;
+    const name = zCfg.name || localize(this._hass, "zone_fallback", { id });
     const entity = zCfg.entity || "";
     const icon = zCfg.icon || "";
     const stateObj = entity ? this._hass?.states?.[entity] : null;
@@ -399,9 +402,11 @@ export class GreenhouseZoneCard extends HTMLElement {
         </div>
         ${
           disconnectedIds.size > 0
-            ? `<p class="error-footer">Disconnected islands detected for Zone ${escapeHtml(
-                Array.from(disconnectedIds).join(", ")
-              )}. Use "Split IDs" in the visual editor.</p>`
+            ? `<p class="error-footer">${escapeHtml(
+                localize(this._hass, "disconnected_islands", {
+                  zones: Array.from(disconnectedIds).join(", "),
+                })
+              )}</p>`
             : ""
         }
       </ha-card>
@@ -501,20 +506,22 @@ export class GreenhouseZoneCard extends HTMLElement {
         ? `<span class="zone-value-num">${escapeHtml(zState.displayNumber)}</span><span class="zone-value-unit">${escapeHtml(zState.displayUnit)}</span>`
         : `<span class="zone-value-plain">${escapeHtml(zState.displayVal)}</span>`;
 
+      const statusLabel = localize(this._hass, `status_${String(mStyle.status).toLowerCase()}`);
+
       overlay.innerHTML = `
         <div class="zone-top">
           <div class="zone-name-wrap">
             ${iconHtml}
             <span class="zone-name" title="${escapeHtml(zState.name)}">${escapeHtml(zState.name)}</span>
           </div>
-          <span class="zone-status" style="background:${escapeHtml(mStyle.pillBg)};">${escapeHtml(mStyle.status)}</span>
+          <span class="zone-status" style="background:${escapeHtml(mStyle.pillBg)};">${escapeHtml(statusLabel)}</span>
         </div>
         <div class="zone-mid">
           <div class="zone-value">${valueHtml}</div>
           <div class="zone-bar-track" aria-hidden="true">
             <div class="zone-bar-fill" style="width:${pct}%;background:${escapeHtml(mStyle.bar)};"></div>
           </div>
-          <div class="zone-subtitle">Soil Moisture</div>
+          <div class="zone-subtitle">${escapeHtml(localize(this._hass, "soil_moisture"))}</div>
         </div>
       `;
       previewEl.appendChild(overlay);
